@@ -5,46 +5,52 @@ Orquestrador do LangChain / Chamada do Modelo
 import os
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain.agents import create_tool_calling_agent, AgentExecutor
-from langchain.memory import ConversationBufferMemory
-from prompt_templates import construir_prompt_socratico
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables.history import RunnableWithMessageHistory
+from langchain_community.chat_message_histories import ChatMessageHistory
+from socratic_tutor.nlp.prompt_templates import construir_prompt_socratico
 
 load_dotenv()
 
-# Aqui entrariam as ferramentas caso o agente precise compilar o código ou buscar documentação
-# from tutor_tools import evaluate_syntax_tool 
-tools = [] 
+# Dicionário em memória para guardar o histórico da conversa (pode ser substituído por banco depois)
+store = {}
 
-def get_socratic_agent():
+def get_session_history(session_id: str):
+    if session_id not in store:
+        store[session_id] = ChatMessageHistory()
+    return store[session_id]
+
+def get_socratic_chain():
     """
-    Inicializa o agente de NLP treinado para o Método Socrático.
+    Inicializa a Chain do Tutor Socrático.
     """
     llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.2) # Temperatura baixa para focar no erro
-
-    # Usa a função do seu arquivo de prompts em vez de reconstruir do zero!
-    prompt = construir_prompt_socratico()
-
-    # Inicializa a memória da mesma forma que você fez na clínica
-    memory = ConversationBufferMemory(
-        memory_key="chat_history",
-        return_messages=True
-    )
-
-    agent = create_tool_calling_agent(llm, tools, prompt)
     
-    agent_executor = AgentExecutor(
-        agent=agent, 
-        tools=tools, 
-        memory=memory,
-        verbose=True
+    # 1. Pega o prompt com placeholders de memória
+    prompt = construir_prompt_socratico()
+    
+    # 2. Conversor para o formato de texto final
+    output_parser = StrOutputParser()
+
+    # 3. Monta a Chain base no padrão LCEL
+    chain = prompt | llm | output_parser
+    
+    # 4. Adiciona o gerenciador de histórico do LangChain
+    chain_with_memory = RunnableWithMessageHistory(
+        chain,
+        get_session_history,
+        input_messages_key="entrada_aluno", # Salva a conversa do aluno no histórico
+        history_messages_key="chat_history"
     )
 
-    return agent_executor
+    return chain_with_memory
 
 # Teste rápido do MVP
 if __name__ == "__main__":
-    tutor = get_socratic_agent()
+    tutor_chain = get_socratic_chain()
+    
+    # ID fixo para a sessão interativa do teste
+    config = {"configurable": {"session_id": "teste-socratico-01"}}
     
     print("🤖 Tutor Socrático Iniciado. Cole seu código e o erro (ou digite 'sair'):")
     while True:
@@ -52,11 +58,15 @@ if __name__ == "__main__":
         if user_input.lower() in ['sair', 'exit', 'quit']:
             break
             
-        response = tutor.invoke({
-            "codigo": user_input,
-            "tipo_erro": "Erro Desconhecido",
-            "mensagem": "Nenhuma",
-            "linha_erro": "1",
-            "trecho_relevante": user_input
-        })
-        print(f"\nTutor: {response['output']}")
+        # O ".invoke" agora retorna diretamente a string por causa do StrOutputParser
+        response = tutor_chain.invoke(
+            {
+                "codigo": user_input,
+                "tipo_erro": "Erro Desconhecido",
+                "mensagem": "Nenhuma",
+                "linha_erro": "1",
+                "trecho_relevante": user_input
+            },
+            config=config # Passa o ID da sessão para a memória puxar
+        )
+        print(f"\nTutor: {response}")

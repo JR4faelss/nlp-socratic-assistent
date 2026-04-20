@@ -93,29 +93,14 @@ Projeto/
 
 ### Fase 1: MVP com Agentes (Zero-Shot / Few-Shot)
 
-| Passo |          Arquivo          |                                                                O que fazer                                                                 |
-| :---: | :-----------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | --- | ------------------------------------------------------------------------------- |
-|  1.1  |  `core/parser_python.py`  | Implementar `analisar_codigo_python(codigo, erro)` usando `ast.parse()` para validar sintaxe e `traceback` para extrair linha/tipo do erro |
-|  1.2  |    `core/parser_c.py`     |         Implementar `analisar_codigo_c(codigo, log_gcc)` usando regex para parsear a saída `arquivo.c:LINHA:COL: error: mensagem`          |
-|  1.3  | `nlp/prompt_templates.py` |           Criar o **System Prompt Socrático** com regras estritas + `ChatPromptTemplate` do LangChain com slots para o contexto            |
-|  1.4  |    `nlp/llm_agent.py`     |                                                           Montar a chain `prompt                                                           | llm | output_parser` usando LangChain, inicialmente com API externa (OpenAI/Groq/etc) |
-|  1.5  |         `main.py`         |                          Integrar tudo: CLI que recebe arquivo + erro → parser → prompt → LLM → print da pergunta                          |
-|  1.6  |        **Testar**         |                         Validar com 5-10 erros comuns (SyntaxError, NameError, segfault, etc.) e calibrar o prompt                         |
-
-**Dependências (Fase 1):**
-
-```
-pip install langchain langchain-openai python-dotenv
-```
-
-**Variáveis de ambiente (.env):**
-
-```
-OPENAI_API_KEY=sk-...
-# ou GROQ_API_KEY=gsk_...
-```
-
----
+| Passo | Arquivo                   | O que fazer                                                                                                                                |
+| :---: | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+|  1.1  | `core/parser_python.py`   | Implementar `analisar_codigo_python(codigo, erro)` usando `ast.parse()` para validar sintaxe e `traceback` para extrair linha/tipo do erro |
+|  1.2  | `core/parser_c.py`        | Implementar `analisar_codigo_c(codigo, log_gcc)` usando regex para parsear a saída `arquivo.c:LINHA:COL: error: mensagem`                  |
+|  1.3  | `nlp/prompt_templates.py` | Criar o **System Prompt Socrático** com regras estritas + `ChatPromptTemplate` do LangChain com slots para o contexto                      |
+|  1.4  | `nlp/llm_agent.py`        | Montar a chain `prompt`, `llm` e `output_parser` usando LangChain, inicialmente com API externa (OpenAI/Groq/etc)                          |
+|  1.5  | `main.py`                 | Integrar tudo: CLI que recebe arquivo + erro → parser → prompt → LLM → print da pergunta                                                   |
+|  1.6  | **Testar**                | Validar com 5-10 erros comuns (SyntaxError, NameError, segfault, etc.) e calibrar o prompt                                                 |
 
 ### Fase 2: Fine-Tuning de Modelo Open-Source
 
